@@ -23,6 +23,7 @@ All of the following primitives are provided in both sync and unsync versions:
 - Flag (specialized `AtomicBool`)
 - Event (`event-listener` and `local-event`)
 - Async Flag
+- Oneshot channel
 
 ## Loom Testing Support
 
