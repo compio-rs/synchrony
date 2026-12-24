@@ -37,7 +37,10 @@ pub mod unsync {
             if w.as_ref().is_some_and(|x| x.will_wake(waker)) {
                 return;
             }
-            *w = Some(waker.clone())
+            let old = w.replace(waker.clone());
+            drop(w);
+            // The old waker may re-enter this slot when dropped.
+            drop(old);
         }
 
         /// Try to take the stored waker
