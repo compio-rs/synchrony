@@ -14,15 +14,15 @@ pub mod sync {
     unsafe impl<T: ?Sized + Send> Send for Mutex<T> {}
     unsafe impl<T: ?Sized + Send> Sync for Mutex<T> {}
 
-    // It's safe to switch which thread the acquire is being attempted on so long as
-    // `T` can be accessed on that thread.
+    // It's safe to switch which thread the acquire is being attempted on so
+    // long as `T` can be accessed on that thread.
     unsafe impl<T: ?Sized + Send> Send for MutexLockFuture<'_, T> {}
 
     // doesn't have any interesting `&self` methods (only Debug)
     unsafe impl<T: ?Sized> Sync for MutexLockFuture<'_, T> {}
 
-    // It's safe to switch which thread the acquire is being attempted on so long as
-    // `T` can be accessed on that thread.
+    // It's safe to switch which thread the acquire is being attempted on so
+    // long as `T` can be accessed on that thread.
     unsafe impl<T: ?Sized + Send> Send for OwnedMutexLockFuture<T> {}
 
     // doesn't have any interesting `&self` methods (only Debug)
