@@ -16,11 +16,13 @@ event-listener = { version = "5.4.1", default-features = false, optional = true 
 local-event = { version = "0.1.1", default-features = false, optional = true }
 see = { version = "0.1.1", optional = true }
 slab = { version = "0.4.11", optional = true }
+crossbeam-queue = { version = "0.3.12", optional = true }
 
 
 [features]
 watch = ["dep:see"]
 mutex = ["dep:slab"]
+mpsc = ["dep:crossbeam-queue", "dep:futures-util"]
 waker_slot = ["dep:futures-util"]
 event = ["dep:event-listener", "dep:local-event"]
 bilock = ["waker_slot"]

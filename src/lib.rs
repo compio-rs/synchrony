@@ -47,6 +47,8 @@ mod async_flag;
 mod bilock;
 #[cfg(feature = "event")]
 mod event;
+#[cfg(feature = "mpsc")]
+mod mpsc;
 #[cfg(feature = "mutex")]
 mod mutex;
 #[cfg(feature = "waker_slot")]
@@ -73,6 +75,9 @@ pub mod sync {
     #[doc(inline)]
     #[cfg(feature = "event")]
     pub use crate::event::sync as event;
+    #[doc(inline)]
+    #[cfg(feature = "mpsc")]
+    pub use crate::mpsc::sync as mpsc;
     #[doc(inline)]
     #[cfg(feature = "mutex")]
     pub use crate::mutex::sync as mutex;
@@ -102,6 +107,9 @@ pub mod unsync {
     #[doc(inline)]
     #[cfg(feature = "event")]
     pub use crate::event::unsync as event;
+    #[doc(inline)]
+    #[cfg(feature = "mpsc")]
+    pub use crate::mpsc::unsync as mpsc;
     #[doc(inline)]
     #[cfg(feature = "mutex")]
     pub use crate::mutex::unsync as mutex;
