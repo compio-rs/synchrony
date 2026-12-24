@@ -8,6 +8,7 @@ pub mod sync {
     use std::{
         fmt,
         ops::{Deref, DerefMut},
+        sync::{LockResult, PoisonError},
     };
 
     /// A multithreaded Mutex based on [`std::sync::Mutex`].
@@ -54,6 +55,22 @@ pub mod sync {
         pub fn lock(&self) -> MutexGuard<'_, T> {
             MutexGuard(self.0.lock().unwrap())
         }
+
+        /// Acquires a mutex like [`lock`](Self::lock), but returns a
+        /// [`PoisonError`] instead of panicking if the mutex is poisoned.
+        ///
+        /// See [`std::sync::Mutex::lock`] for detail.
+        ///
+        /// # Panics
+        ///
+        /// This function might panic when called if the lock is already held by
+        /// the current thread.
+        pub fn lock_checked(&self) -> LockResult<MutexGuard<'_, T>> {
+            self.0
+                .lock()
+                .map(MutexGuard)
+                .map_err(|e| PoisonError::new(MutexGuard(e.into_inner())))
+        }
     }
 
     /// An RAII implementation of a "scoped lock" of a mutex. When this
@@ -97,6 +114,7 @@ pub mod unsync {
         cell::{RefCell as Inner, RefMut as InnerGuard},
         fmt,
         ops::{Deref, DerefMut},
+        sync::LockResult,
     };
 
     /// A singlethreaded Mutex based on [`std::cell::RefCell`].
@@ -131,6 +149,18 @@ pub mod unsync {
         pub fn lock(&self) -> MutexGuard<'_, T> {
             MutexGuard(self.0.borrow_mut())
         }
+
+        /// Acquires a mutex. It is never poisoned, so this always returns `Ok`.
+        ///
+        /// Provided for parity with
+        /// [`sync::Mutex::lock_checked`](super::sync::Mutex::lock_checked).
+        ///
+        /// # Panics
+        ///
+        /// Panics if the value is currently borrowed.
+        pub fn lock_checked(&self) -> LockResult<MutexGuard<'_, T>> {
+            Ok(self.lock())
+        }
     }
 
     /// An RAII implementation of a "scoped lock" of a mutex. When this
@@ -163,5 +193,26 @@ pub mod unsync {
         fn deref_mut(&mut self) -> &mut Self::Target {
             &mut self.0
         }
+    }
+}
+
+#[cfg(all(test, not(loom)))]
+mod tests {
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+
+    use super::sync::Mutex;
+
+    #[test]
+    fn lock_checked_poisoned() {
+        let mutex = Mutex::new(0);
+        catch_unwind(AssertUnwindSafe(|| {
+            let _guard = mutex.lock();
+            panic!("poison the mutex");
+        }))
+        .unwrap_err();
+
+        let mut guard = mutex.lock_checked().unwrap_err().into_inner();
+        *guard += 1;
+        assert_eq!(*guard, 1);
     }
 }
