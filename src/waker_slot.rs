@@ -14,35 +14,37 @@ pub mod sync {
 
 /// Singlethreaded `WakerSlot`
 pub mod unsync {
-    use std::{cell::RefCell, task::Waker};
+    use std::{cell::Cell, fmt, task::Waker};
 
     /// A singlethreaded registry holds up to one waker for task wakeup.
-    #[derive(Debug, Default)]
+    #[derive(Default)]
     pub struct WakerSlot {
-        waker: RefCell<Option<Waker>>,
+        waker: Cell<Option<Waker>>,
     }
 
     impl WakerSlot {
         /// Create a new [`WakerSlot`]
         pub const fn new() -> Self {
             Self {
-                waker: RefCell::new(None),
+                waker: Cell::new(None),
             }
         }
 
         /// Register given waker
+        #[inline]
         pub fn register(&self, waker: &Waker) {
-            let mut w = self.waker.borrow_mut();
-            // Avoid unnecessary clone if two wakers point to the same task
-            if w.as_ref().is_some_and(|x| x.will_wake(waker)) {
-                return;
+            let old = self.waker.take();
+            let same = old.as_ref().is_some_and(|w| w.will_wake(waker));
+            // Restore the slot before clone or drop can re-enter it.
+            self.waker.set(old);
+            if !same {
+                self.waker.set(Some(waker.clone()));
             }
-            *w = Some(waker.clone())
         }
 
         /// Try to take the stored waker
         pub fn take(&self) -> Option<Waker> {
-            self.waker.borrow_mut().take()
+            self.waker.take()
         }
 
         /// Wake currently stored waker
@@ -50,6 +52,12 @@ pub mod unsync {
             if let Some(waker) = self.take() {
                 waker.wake()
             }
+        }
+    }
+
+    impl fmt::Debug for WakerSlot {
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.debug_struct("WakerSlot").finish_non_exhaustive()
         }
     }
 }
