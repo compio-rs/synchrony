@@ -49,6 +49,8 @@ mod bilock;
 mod event;
 #[cfg(feature = "mutex")]
 mod mutex;
+#[cfg(feature = "oneshot")]
+mod oneshot;
 #[cfg(feature = "waker_slot")]
 mod waker_slot;
 
@@ -76,6 +78,9 @@ pub mod sync {
     #[doc(inline)]
     #[cfg(feature = "mutex")]
     pub use crate::mutex::sync as mutex;
+    #[doc(inline)]
+    #[cfg(feature = "oneshot")]
+    pub use crate::oneshot::sync as oneshot;
     #[doc(inline)]
     #[cfg(feature = "waker_slot")]
     pub use crate::waker_slot::sync as waker_slot;
@@ -105,6 +110,9 @@ pub mod unsync {
     #[doc(inline)]
     #[cfg(feature = "mutex")]
     pub use crate::mutex::unsync as mutex;
+    #[doc(inline)]
+    #[cfg(feature = "oneshot")]
+    pub use crate::oneshot::unsync as oneshot;
     #[doc(inline)]
     #[cfg(feature = "waker_slot")]
     pub use crate::waker_slot::unsync as waker_slot;
