@@ -5,9 +5,12 @@ pub mod sync {
     unsafe impl<T: Send> Send for Inner<T> {}
     unsafe impl<T: Send> Sync for Inner<T> {}
 
+    // SAFETY: Sharing a guard also shares access to T through Deref.
+    unsafe impl<T: Send + Sync> Sync for BiLockGuard<'_, T> {}
+
     impl<T: Send> crate::AssertMt for BiLock<T> {}
     impl<T: Send> crate::AssertMt for BiLockAcquire<'_, T> {}
-    impl<T: Send> crate::AssertMt for BiLockGuard<'_, T> {}
+    impl<T: Send + Sync> crate::AssertMt for BiLockGuard<'_, T> {}
 }
 
 /// Singlethreaded BiLock
