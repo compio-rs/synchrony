@@ -102,13 +102,15 @@ macro_rules! impl_bilock {
             type Output = BiLockGuard<'a, T>;
 
             fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
-                let this = self.get_mut();
-                if this.inner.locked.swap(true) {
-                    this.inner.waiter.register(cx.waker());
-                    Poll::Pending
-                } else {
-                    Poll::Ready(BiLockGuard { inner: this.inner })
+                let inner = self.inner;
+                if inner.locked.swap(true) {
+                    inner.waiter.register(cx.waker());
+                    // The other half may have unlocked before registration.
+                    if inner.locked.swap(true) {
+                        return Poll::Pending;
+                    }
                 }
+                Poll::Ready(BiLockGuard { inner })
             }
         }
 
@@ -147,3 +149,47 @@ macro_rules! impl_bilock {
 }
 
 use impl_bilock;
+
+#[cfg(all(test, not(loom)))]
+mod tests {
+    use std::{
+        pin::Pin,
+        sync::{
+            Arc, Barrier,
+            atomic::{AtomicBool, Ordering},
+        },
+        task::{Context, Wake, Waker},
+        thread,
+    };
+
+    use super::sync::BiLock;
+
+    struct Notified(AtomicBool);
+
+    impl Wake for Notified {
+        fn wake(self: Arc<Self>) {
+            self.0.store(true, Ordering::Relaxed);
+        }
+    }
+
+    #[test]
+    fn unlock_during_acquire() {
+        let (a, b) = BiLock::new(());
+        let guard = futures::executor::block_on(a.lock());
+        let start = Barrier::new(2);
+        let mut acquire = b.lock();
+        let notified = Arc::new(Notified(AtomicBool::new(false)));
+        let waker = Waker::from(notified.clone());
+        let result = thread::scope(|s| {
+            let waiter = s.spawn(|| {
+                let mut cx = Context::from_waker(&waker);
+                start.wait();
+                Pin::new(&mut acquire).poll(&mut cx)
+            });
+            start.wait();
+            drop(guard);
+            waiter.join().unwrap()
+        });
+        assert!(result.is_ready() || notified.0.load(Ordering::Relaxed));
+    }
+}
